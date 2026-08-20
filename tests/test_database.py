@@ -31,7 +31,7 @@ class CiboraDatabaseTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "INSERT INTO users VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
-                ("bad@example.com", "Bad Phone", "12AB", "hash", "Via Test"),
+                ("bad@example.com", "Bad Phone", "12AB", "hash", "Test Street"),
             )
 
     def test_wallet_cannot_be_negative(self):
@@ -58,7 +58,7 @@ class CiboraDatabaseTests(unittest.TestCase):
     def test_review_requires_delivered_order(self):
         with self.assertRaisesRegex(sqlite3.IntegrityError, "only delivered"):
             self.db.execute(
-                "INSERT INTO restaurant_reviews VALUES (4, 5, 'Troppo presto', CURRENT_TIMESTAMP)"
+                "INSERT INTO restaurant_reviews VALUES (4, 5, 'Too early', CURRENT_TIMESTAMP)"
             )
 
     def test_best_restaurant_query(self):
@@ -78,7 +78,7 @@ class CiboraDatabaseTests(unittest.TestCase):
     def test_user_delete_cascades_to_wallet(self):
         self.db.execute(
             "INSERT INTO users VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
-            ("temp@example.com", "Temporary User", "3338887766", "hash", "Via Test"),
+            ("temp@example.com", "Temporary User", "3338887766", "hash", "Test Street"),
         )
         self.db.execute(
             "INSERT INTO wallets VALUES ('temp@example.com', 'TEMP-ACCOUNT', 100)"

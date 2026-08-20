@@ -10,9 +10,9 @@ build:
 	$(SQLITE) $(DB) < sql/02_seed.sql
 
 demo: build
-	@echo "\n--- Query dimostrative ---"
+	@echo "\n--- Example queries ---"
 	$(SQLITE) -header -column $(DB) < sql/03_queries.sql
-	@echo "\n--- Operazioni di modifica ---"
+	@echo "\n--- Update and deletion examples ---"
 	$(SQLITE) -header -column $(DB) < sql/04_operations.sql
 
 test:

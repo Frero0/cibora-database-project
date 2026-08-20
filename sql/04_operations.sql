@@ -1,16 +1,16 @@
 PRAGMA foreign_keys = ON;
 
--- Una modifica valida: il rider si mette in pausa.
+-- Valid update: the rider changes to the paused state.
 UPDATE riders SET status = 'paused' WHERE id = 'R-001';
 
--- Una cancellazione valida: l'ordine 4 non è ancora assegnato.
+-- Valid cancellation: order 4 has not been assigned yet.
 UPDATE orders SET status = 'cancelled' WHERE id = 4;
 
--- Eliminando un utente, wallet e metodi di pagamento vengono rimossi in cascata.
--- Usiamo un record temporaneo per rendere la dimostrazione ripetibile e non
--- distruggere i dati principali del seed.
+-- Deleting a user also deletes the related wallet and payment methods.
+-- A temporary record keeps the demonstration repeatable and leaves the main
+-- sample data unchanged.
 INSERT INTO users (email, full_name, phone, password_hash, delivery_address)
-VALUES ('temp@example.com', 'Utente Temporaneo', '3339998877', 'demo', 'Via Test 1');
+VALUES ('temp@example.com', 'Temporary User', '3339998877', 'demo', 'Test Street 1');
 INSERT INTO wallets VALUES ('temp@example.com', 'IT-CIB-TEMP', 1000);
 DELETE FROM users WHERE email = 'temp@example.com';
 

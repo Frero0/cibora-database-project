@@ -2,139 +2,185 @@
 
 [![Database tests](https://github.com/Frero0/cibora-database-project/actions/workflows/tests.yml/badge.svg)](https://github.com/Frero0/cibora-database-project/actions/workflows/tests.yml)
 
-Progetto universitario per il corso di **Basi di Dati**: progettazione e implementazione di Cibora, una piattaforma di food delivery. Ho ripulito il lavoro con l’idea di trattarlo come un piccolo sistema vero: schema leggibile, dati coerenti, vincoli attivi e test che provano anche i casi che **devono fallire**.
+University project developed for the **Database Systems** course at the University of Turin (academic year 2023/2024).
 
-> Il materiale originale descrive Cibora, una piattaforma di food delivery. Questo repository conserva il dominio e le scelte didattiche utili, ma corregge il DDL/DML non eseguibile e usa SQLite per offrire una demo locale senza configurazione.
+The project consists of the design and implementation of the database for **Cibora**, a food-delivery platform that manages customers, restaurants, dishes, orders, riders, deliveries, reviews and customer support. The work covers the complete database design process, from the initial requirements and E-R model to the relational schema, SQL implementation and automated tests.
 
-## Cosa contiene
+## Project overview
+
+Cibora allows registered users to add payment methods, manage a digital wallet, activate a premium subscription and collect discount codes. Restaurants publish dishes grouped into lists and food categories, while riders carry out deliveries using bicycles, electric bicycles or scooters.
+
+The database also keeps track of:
+
+- order items, totals, states and applied discount codes;
+- rider assignments, delivery times and tips;
+- restaurant and rider reviews;
+- messages related to an order;
+- support tickets;
+- Top Partner periods and monthly leaderboards.
+
+The final implementation contains 22 tables, 2 views and 3 triggers. Foreign-key enforcement is enabled in every SQL script.
+
+## Database design
+
+```mermaid
+erDiagram
+    USERS ||--|| WALLETS : owns
+    USERS ||--o{ PAYMENT_METHODS : uses
+    USERS ||--o{ ORDERS : places
+    RESTAURANTS ||--o{ ORDERS : receives
+    RESTAURANTS ||--o{ DISHES : offers
+    RESTAURANTS ||--o{ DISH_LISTS : organizes
+    DISH_LISTS }o--o{ DISHES : contains
+    ORDERS ||--|{ ORDER_ITEMS : includes
+    ORDERS ||--o| DELIVERIES : has
+    RIDERS ||--o{ DELIVERIES : completes
+    VEHICLES ||--o{ RIDERS : assigned_to
+    ORDERS ||--o| RESTAURANT_REVIEWS : receives
+    DELIVERIES ||--o| RIDER_REVIEWS : receives
+```
+
+Some values are calculated through views instead of being stored more than once:
+
+- `restaurant_ratings` calculates the average rating and number of reviews for each restaurant;
+- `rider_performance` calculates completed deliveries and average delivery time for each rider.
+
+The schema also enforces the main business rules. For example, balances and prices cannot be negative, a scooter must have a declared autonomy, an assigned order cannot be cancelled and a review can only be added after delivery.
+
+## Repository structure
 
 ```text
 .
 ├── sql/
-│   ├── 01_schema.sql       # tabelle, viste, trigger e vincoli
-│   ├── 02_seed.sql         # dataset dimostrativo coerente
-│   ├── 03_queries.sql      # le 6 interrogazioni finali
-│   └── 04_operations.sql   # update, cancellazione logica e cascade
+│   ├── 01_schema.sql       # Tables, views, triggers and constraints
+│   ├── 02_seed.sql         # Reproducible sample data
+│   ├── 03_queries.sql      # Six example queries
+│   └── 04_operations.sql   # Update and deletion examples
 ├── tests/
-│   └── test_database.py    # test con la sola libreria standard
+│   └── test_database.py    # Automated database tests
 ├── docs/
-│   ├── analisi-esercizi.md # lettura critica fase per fase
+│   ├── project-analysis.md # Design and implementation notes
 │   └── presentation/
-│       └── cibora-project-presentation.pdf # esposizione completa
+│       └── cibora-project-presentation.pdf
 ├── .github/workflows/
-│   └── tests.yml           # test automatici su GitHub Actions
+│   └── tests.yml           # GitHub Actions workflow
 ├── Makefile
 └── README.md
 ```
 
-Nessun database generato è versionato: `cibora.db` nasce localmente e resta ignorato da Git.
+Generated databases, Python cache files and operating-system metadata are excluded through `.gitignore`.
 
-## Presentazione del progetto
+## Requirements
 
-La [presentazione completa](docs/presentation/cibora-project-presentation.pdf) ripercorre il lavoro svolto per il corso: requisiti, glossario, schema E-R, business rule, tavole dei volumi e delle operazioni, analisi delle ridondanze, ristrutturazione, schema relazionale e implementazione SQL.
+- SQLite 3
+- Python 3.8 or newer
+- `make`
 
-Il PDF conserva l’elaborato accademico originale; gli script presenti nel repository sono invece la versione corretta ed eseguibile, verificata dai test automatici.
+The project has no external Python dependencies. The test suite uses only `sqlite3`, `pathlib` and `unittest` from the standard library.
 
-## Avvio rapido
+## Build the database
 
-Servono `sqlite3`, `python3` e `make`.
+Clone the repository and enter its directory:
+
+```bash
+git clone https://github.com/Frero0/cibora-database-project.git
+cd cibora-database-project
+```
+
+Create `cibora.db` and load the sample data:
+
+```bash
+make build
+```
+
+The command always creates a fresh database by executing `01_schema.sql` followed by `02_seed.sql`.
+
+## Run the complete demonstration
+
+From the repository root:
 
 ```bash
 make demo
+```
+
+The demonstration rebuilds the database, runs all six queries and then executes the update and deletion examples. It shows:
+
+1. all orders placed by a selected customer;
+2. the restaurant with the highest average rating;
+3. the number of reviewed orders grouped by sentiment;
+4. the number of dishes in each restaurant list;
+5. the rider with the highest number of completed deliveries;
+6. the vehicle type used by the largest number of riders.
+
+The last section changes a rider state, cancels an order that has not been assigned and verifies a cascading deletion without modifying the main sample records.
+
+## Use the database interactively
+
+After running `make build`, open the database with the SQLite shell:
+
+```bash
+sqlite3 cibora.db
+```
+
+Some useful commands are:
+
+```sql
+.tables
+.schema orders
+SELECT * FROM restaurant_ratings;
+SELECT * FROM rider_performance;
+.read sql/03_queries.sql
+.quit
+```
+
+The query and operation scripts can also be executed directly from the terminal:
+
+```bash
+sqlite3 -header -column cibora.db < sql/03_queries.sql
+sqlite3 -header -column cibora.db < sql/04_operations.sql
+```
+
+To remove the generated database:
+
+```bash
+make clean
+```
+
+## Run the tests
+
+Run the complete test suite with:
+
+```bash
 make test
 ```
 
-Comandi separati:
+The 12 tests create an isolated in-memory database for each case. They verify the sample data, foreign keys, views, cascading deletions and the constraints that reject invalid phone numbers, negative balances, scooters without autonomy, late cancellations and reviews submitted before delivery.
 
-```bash
-make build   # crea cibora.db e carica i dati
-make demo    # ricrea il DB, esegue query e operazioni
-make test    # esegue 12 test isolati in memoria
-make clean   # elimina solo il database locale generato
-```
+The same suite runs automatically on GitHub Actions after every push to `main` and for every pull request.
 
-## Modello in breve
+## SQL files
 
-```mermaid
-erDiagram
-    USERS ||--|| WALLETS : possiede
-    USERS ||--o{ PAYMENT_METHODS : usa
-    USERS ||--o{ ORDERS : effettua
-    RESTAURANTS ||--o{ ORDERS : riceve
-    RESTAURANTS ||--o{ DISHES : propone
-    RESTAURANTS ||--o{ DISH_LISTS : organizza
-    DISH_LISTS }o--o{ DISHES : contiene
-    ORDERS ||--|{ ORDER_ITEMS : include
-    ORDERS ||--o| DELIVERIES : assegna
-    RIDERS ||--o{ DELIVERIES : consegna
-    VEHICLES ||--o{ RIDERS : viene_usato_da
-    ORDERS ||--o| RESTAURANT_REVIEWS : genera
-    DELIVERIES ||--o| RIDER_REVIEWS : genera
-```
+The SQL scripts are numbered in execution order:
 
-Le scelte centrali sono intenzionali:
+- `01_schema.sql` creates the complete schema, including views and triggers;
+- `02_seed.sql` inserts a small dataset covering the main relationships;
+- `03_queries.sql` contains the six read operations used in the demonstration;
+- `04_operations.sql` contains controlled update and deletion examples.
 
-- l’email identifica l’utente, evitando l’ambiguità tra nome ed email del progetto originale;
-- il totale dell’ordine non viene duplicato nelle prestazioni del rider;
-- le valutazioni medie e le prestazioni sono viste derivate;
-- le chiavi esterne sono attive in ogni script;
-- trigger e `CHECK` trasformano le business rule verificabili in vincoli reali.
+Each script enables foreign-key checking explicitly so that it also behaves correctly when executed in a separate SQLite session.
 
-## Le sei query
+## Documentation
 
-`sql/03_queries.sql` risponde alle richieste finali del progetto:
+The [project presentation](docs/presentation/cibora-project-presentation.pdf) contains the original course work: requirements, glossary, E-R diagrams, business rules, volume and operation tables, redundancy analysis, schema restructuring and SQL implementation.
 
-1. ordini di un utente con totale;
-2. ristorante con media recensioni più alta;
-3. numero di ordini per giudizio positivo, neutro o negativo;
-4. numero di piatti in ogni lista;
-5. rider con più consegne e tempo medio;
-6. tipo di mezzo più usato.
+Additional design decisions and the mapping from the course exercises to the repository are described in [`docs/project-analysis.md`](docs/project-analysis.md).
 
-Esempi di risultato sul seed:
+## Current limitations
 
-```text
-ristorante migliore: Pizza al Taglio | 5.0 | 1 recensione
-rider più attivo:    R-001           | 2 consegne | 28.5 minuti
-mezzo più usato:     electric_bicycle| 2 rider
-```
+The repository focuses on the relational database. Automatic rider selection based on geographical distance, weekly Top Partner evaluation and scheduled leaderboard updates would require application logic, geographic coordinates and periodic background jobs.
 
-## Vincoli dimostrati
+Passwords in the sample dataset are placeholders and are not real credentials. A production application should generate them with a dedicated password-hashing algorithm.
 
-La suite non controlla soltanto che il “percorso felice” funzioni. Verifica anche che il database rifiuti:
+## Author
 
-- telefoni non composti da dieci cifre;
-- saldi negativi;
-- monopattini senza autonomia;
-- cancellazioni successive all’assegnazione a un rider;
-- recensioni scritte prima della consegna.
-
-Controlla inoltre integrità referenziale, cancellazioni in cascata e risultati delle viste.
-
-## Analisi dell’elaborato originale
-
-La relazione segue la traccia completa: requisiti, glossario, E-R, regole aziendali, volumi, operazioni, ridondanze, ristrutturazione, schema relazionale e implementazione. Il punto debole è il passaggio tra modello e SQL.
-
-Eseguendo il file originale con le chiavi esterne abilitate, il caricamento si interrompe così:
-
-```text
-Parse error near line 267: foreign key mismatch - "Rider" referencing "Utente"
-```
-
-Con i vincoli disattivati arriva alle query, ma fallisce nel calcolo della media:
-
-```text
-no such column: valutazione
-```
-
-La spiegazione completa, esercizio per esercizio, è in [docs/analisi-esercizi.md](docs/analisi-esercizi.md).
-
-## Scelte e limiti
-
-SQLite rende il progetto immediatamente riproducibile. Per una versione di produzione con i volumi ipotizzati nella relazione sceglierei PostgreSQL, aggiungerei migrazioni, coordinate geografiche con PostGIS, indici misurati su query reali e job periodici per Top Partner e classifiche.
-
-Le password del seed sono segnaposto e non credenziali reali. In un’applicazione andrebbero prodotte da un algoritmo di hashing dedicato e mai inserite in SQL in chiaro.
-
----
-
-Progettato da Federico Santorsola e rivisto con cura per essere eseguito, letto e discusso.
+Federico Santorsola
